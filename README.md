@@ -1,71 +1,98 @@
 ﻿# DevFactoryAI – Agentic Software Development Factory
 
-DevFactoryAI is an AI-powered software development factory that uses multiple specialized AI agents to transform software ideas into structured software projects.
+**An AI-powered, multi-agent system that transforms software ideas into structured, reviewable software projects.**
 
-The system coordinates different agents across the Software Development Life Cycle (SDLC), including requirements analysis, software design, code generation, static code review, and debugging.
+DevFactoryAI is an agentic software development factory built using Python, Streamlit, and Google's Gemini API. It coordinates specialized AI agents across key stages of the Software Development Life Cycle (SDLC), from requirements analysis to code generation, static code review, and debugging.
 
-## Features
+Rather than relying on a single AI assistant, DevFactoryAI divides software development responsibilities among five specialized agents, coordinated through a central workflow orchestrator.
 
-- **Requirements Agent:** Converts user ideas into a Software Requirements Specification (SRS).
-- **Design Agent:** Creates a Software Design Document (SDD) based on the requirements.
-- **Developer Agent:** Generates project source files using Gemini structured JSON output.
-- **Testing Agent:** Performs AI-based static code reviews, generates test cases, and identifies potential defects.
-- **Debugging Agent:** Analyzes reported findings and proposes code corrections.
-- **Human-in-the-loop approval:** Requires approval before saving generated files and applying proposed fixes.
-- **Iterative review:** Supports repeated static reviews after approved corrections.
-- **Secure file management:** Validates paths, prevents unsafe file access, and protects existing files from unintended overwrites.
-- **Streamlit interface:** Provides an interactive interface for managing the software generation workflow.
+## Overview
 
-## Architecture
+The system accepts a software idea from the user and guides it through a structured development workflow:
 
-DevFactoryAI follows a multi-agent architecture.
+1. Convert the idea into a Software Requirements Specification (SRS).
+2. Generate a Software Design Document (SDD).
+3. Generate project source code.
+4. Perform AI-based static code review and generate test cases.
+5. Analyze findings and propose code fixes.
 
-```text
-User Software Idea
-        |
-        v
-Requirements Agent
-        |
-        v
-Design Agent
-        |
-        v
-Developer Agent
-        |
-        v
-Human Approval
-        |
-        v
-Generated Project
-        |
-        v
-Testing Agent
-        |
-        v
-Debugging Agent
-        |
-        v
-Human Approval
-        |
-        v
-Apply Approved Fixes
-        |
-        v
-Static Re-testing
-        |
-        +------> Further review if needed
+**Human approval is required before generated files are saved and before proposed fixes are applied.** This keeps the development process reviewable and gives the user control over code changes.
+
+## Key Features
+
+- **Multi-agent architecture:** Five specialized agents collaborate across the software development lifecycle.
+- **Structured code generation:** Developer Agent uses Gemini's structured JSON output to generate project files.
+- **Human-in-the-loop workflow:** Approval checkpoints before saving generated files and applying fixes.
+- **AI-based static code review:** Identifies potential defects and generates relevant test cases.
+- **Iterative debugging:** Supports repeated review and fix cycles.
+- **File safety:** Workspace restrictions and safeguards help prevent unauthorized file access and accidental overwrites.
+- **Streamlit interface:** Provides an interactive interface for running the development workflow.
+
+## The Five Specialized Agents
+
+| Agent | Responsibility |
+|---|---|
+| Requirements Agent | Converts user ideas into a Software Requirements Specification (SRS). |
+| Design Agent | Creates a Software Design Document (SDD) based on the requirements. |
+| Developer Agent | Generates project source files using structured JSON output. |
+| Testing Agent | Performs AI-based static code reviews, identifies potential defects, and generates test cases. |
+| Debugging Agent | Analyzes reported findings and proposes code fixes. |
+
+## System Architecture
+
+The central workflow orchestrator coordinates the agents and manages the movement of information between development stages.
+
+```mermaid
+flowchart TD
+    A[User Software Idea] --> B[Requirements Agent]
+    B --> C[SRS Document]
+    C --> D[Design Agent]
+    D --> E[SDD Document]
+    E --> F[Developer Agent]
+    F --> G[Generated Source Files]
+    G --> H{User Approval}
+    H -->|Approved| I[Save Project Files]
+    H -->|Rejected| F
+    I --> J[Testing Agent]
+    J --> K[Static Review Findings and Test Cases]
+    K --> L[Debugging Agent]
+    L --> M[Proposed Code Fixes]
+    M --> N{User Approval}
+    N -->|Approved| O[Apply Fixes]
+    N -->|Rejected| J
+    O --> P[Static Re-review]
+    P --> Q{Further Findings?}
+    Q -->|Yes| L
+    Q -->|No| R[Reviewed Project]
 ```
+
+## Workflow
+
+### 1. Requirements Analysis
+The Requirements Agent interprets the user's software idea and generates an SRS containing the functional and non-functional requirements.
+
+### 2. Software Design
+The Design Agent uses the requirements to prepare an SDD describing the proposed architecture and design decisions.
+
+### 3. Code Generation
+The Developer Agent generates the project's source files in a structured format. Generated files are presented for user approval before being saved.
+
+### 4. Static Code Review
+The Testing Agent reviews the generated source code, identifies potential issues, and generates test cases. This stage uses AI-based static analysis; generated test cases are not automatically executed.
+
+### 5. Debugging and Iterative Improvement
+The Debugging Agent analyzes review findings and proposes changes. The user must approve proposed fixes before they are applied. The updated files can then go through another static review cycle.
 
 ## Technology Stack
 
-| Component | Technology |
+| Category | Technologies |
 |---|---|
-| Programming language | Python |
-| AI model/API | Google Gemini API |
-| AI SDK | Google Gen AI SDK |
-| User interface | Streamlit |
-| Configuration | python-dotenv |
-| Version control | Git and GitHub |
+| Programming Language | Python |
+| AI Model | Google Gemini |
+| AI Integration | Google GenAI SDK |
+| User Interface | Streamlit |
+| Environment Configuration | python-dotenv |
+| Development Tools | VS Code, Git, GitHub |
 
 ## Project Structure
 
@@ -88,129 +115,135 @@ DevFactoryAI/
 ├── orchestrator/
 │   └── workflow.py
 │
+├── generated_projects/
+│
 ├── app.py
 ├── requirements.txt
 ├── .env.example
 ├── .gitignore
-└── test_*.py
+└── README.md
 ```
 
-## Installation and Setup
+*Note: `generated_projects/` is used for locally generated projects and is excluded from Git tracking.*
 
-### 1. Clone the repository
+## Getting Started
+
+### Prerequisites
+
+- Python 3.10 or later
+- A Google Gemini API key
+- Git
+
+### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/keerthanavighnesh0304/DevFactoryAI.git
 cd DevFactoryAI
 ```
 
-### 2. Create a virtual environment
+### 2. Create a Virtual Environment
+
+**Windows PowerShell:**
 
 ```powershell
 python -m venv venv
-```
-
-### 3. Activate the environment
-
-```powershell
 .\venv\Scripts\Activate.ps1
 ```
 
-### 4. Install dependencies
+### 3. Install Dependencies
 
-```powershell
+```bash
 pip install -r requirements.txt
 ```
 
-### 5. Configure the Gemini API key
+### 4. Configure the API Key
 
-Create a `.env` file in the project root directory.
-
-Add:
+Create a `.env` file in the project root:
 
 ```env
 GEMINI_API_KEY=your_gemini_api_key_here
 ```
 
-Replace the placeholder with your own Gemini API key.
+Never commit your actual `.env` file or expose your API key publicly.
 
-Never commit your `.env` file or expose API keys in source code or public repositories.
+### 5. Run the Application
 
-## Running DevFactoryAI
-
-Start the Streamlit application:
-
-```powershell
+```bash
 streamlit run app.py
 ```
 
-Open the local URL displayed in the terminal, usually:
-
-```text
-http://localhost:8501
-```
-
-Enter a software idea to begin the agentic development workflow.
-
-## Workflow
-
-1. Enter a software idea.
-2. The Requirements Agent generates the SRS.
-3. The Design Agent generates the SDD.
-4. The Developer Agent generates the implementation.
-5. Review and approve the generated files.
-6. The Testing Agent performs static code analysis and generates test cases.
-7. The Debugging Agent proposes corrections for identified findings.
-8. Review and approve proposed fixes.
-9. Apply approved changes and run another static review.
+Open the local URL displayed in your terminal to access DevFactoryAI.
 
 ## Testing
 
-The repository includes tests for individual agents and workflow functionality.
+The project includes individual and integration-oriented test scripts for validating agent behavior, workflow controls, file operations, and iterative review cycles.
 
 Examples:
 
-```powershell
+```bash
+python test_developer_agent.py
 python test_testing_agent.py
 python test_debugging_agent.py
-python test_fix_manager.py
 python test_workflow_guards.py
 python test_workflow_fix_cycle.py
 python test_retesting_cycle.py
-python test_update_generated_files.py
 ```
 
-Note: The Testing Agent currently performs AI-based static code review and generates proposed test cases. It does not automatically execute the generated test cases against the generated application.
+The tests cover areas such as:
 
-## Security Considerations
+- Structured code generation
+- Agent functionality
+- Workflow approval safeguards
+- Fix approval and application
+- Iterative static review cycles
 
-- API keys are stored in environment variables.
-- Generated file paths are validated.
-- Path traversal attempts are rejected.
-- Existing generated files are protected against unintended overwrites.
-- Human approval is required before applying generated changes.
+**Important:** AI-generated test cases are produced as review artifacts; this implementation does not automatically execute those generated test cases against the generated application.
+
+## Security and Safety Considerations
+
+DevFactoryAI incorporates safeguards to make generated code workflows more controlled:
+
+- **Workspace restrictions:** File operations are restricted to the designated workspace.
+- **Overwrite protection:** Existing files are protected against accidental overwrites during file creation.
+- **Approval checkpoints:** Users review generated files and proposed fixes before changes are applied.
+- **Environment variable protection:** API credentials are stored in `.env`, which is excluded from Git tracking.
+- **Controlled file updates:** Fixes are handled through the file management workflow rather than being applied without approval.
+
+These safeguards reduce common risks, but they do not replace a comprehensive security audit or sandboxed execution environment.
 
 ## Demonstration Project
 
-A Todo List application was generated using DevFactoryAI to demonstrate its software generation workflow.
+A Todo List application was used to demonstrate the software factory workflow.
 
-The demonstration includes task creation, priority assignment, task deletion, input validation, and local storage persistence.
+The generated application includes:
 
-The Todo List application is an example generated project; DevFactoryAI itself is the main project.
+- Task creation and deletion
+- Task priority selection (Low, Medium, High)
+- Local storage persistence
+- Input validation
 
-## Future Improvements
+The demo illustrates how DevFactoryAI can take a software idea through requirements, design, code generation, review, and iterative improvement.
 
-- Automated execution of generated test cases.
-- Improved detection and reduction of false-positive findings.
+## Future Enhancements
+
+Potential directions for extending the system include:
+
+- Automated execution of generated test cases in a sandbox.
+- Integration with version control workflows.
+- More specialized agents for documentation and deployment.
 - Support for additional programming languages and frameworks.
-- More advanced agent collaboration and workflow recovery.
-- Integration with GitHub for generated project version control.
+- Improved observability and agent execution tracing.
+- More advanced security analysis.
 
 ## Author
 
-Keerthana Vighnesh
+**Keerthana Vighnesh**
 
-GitHub: https://github.com/keerthanavighnesh0304
+Integrated M.Sc. Software Systems  
+Coimbatore Institute of Technology
 
-Project Repository:
-https://github.com/keerthanavighnesh0304/DevFactoryAI
+GitHub: [keerthanavighnesh0304](https://github.com/keerthanavighnesh0304)
+
+---
+
+*DevFactoryAI – Exploring collaborative AI agents for the future of software development.*
