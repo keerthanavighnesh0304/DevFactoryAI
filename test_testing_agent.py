@@ -72,7 +72,10 @@ print("\n========== FINDINGS ==========")
 
 for finding in report["findings"]:
     print(f"\n{finding['id']} - {finding['severity']}")
+    print("Category:", finding["category"])
+    print("File:", finding["file_path"])
     print("Description:", finding["description"])
+    print("Evidence:", finding["evidence"])
     print("Recommendation:", finding["recommendation"])
 
 print("\n========== UNVERIFIED REQUIREMENTS ==========")

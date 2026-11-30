@@ -5,6 +5,47 @@ from pathlib import PurePosixPath
 from agents.base_agent import BaseAgent
 
 
+def extract_json(response: str) -> dict:
+    """
+    Extract a JSON object from an AI-generated response.
+    Handles Markdown code fences and surrounding explanations.
+    """
+    if not isinstance(response, str) or not response.strip():
+        raise ValueError("Developer Agent returned an empty response.")
+
+    cleaned = response.strip()
+
+    # Remove Markdown code fences if present
+    if cleaned.startswith("```"):
+        lines = cleaned.splitlines()
+
+        if lines[-1].strip() == "```":
+            lines = lines[1:-1]
+            cleaned = "\n".join(lines).strip()
+
+    # Find the beginning of the JSON object
+    start = cleaned.find("{")
+
+    if start == -1:
+        raise ValueError("No JSON object found in Developer Agent response.")
+
+    # Extract the JSON object, ignoring surrounding explanations
+    decoder = json.JSONDecoder()
+
+    try:
+        result, _ = decoder.raw_decode(cleaned[start:])
+    except json.JSONDecodeError as error:
+        raise ValueError(
+            "Developer Agent returned malformed or incomplete JSON. "
+            f"Details: {error.msg}, position: {error.pos}. "
+            f"Response preview: {cleaned[:500]}"
+        ) from error
+
+    if not isinstance(result, dict):
+        raise ValueError("Expected a JSON object.")
+
+    return result
+
 class DeveloperAgent(BaseAgent):
     """
     Generates source code based on the SRS and SDD.
@@ -60,19 +101,16 @@ class DeveloperAgent(BaseAgent):
         5. Do not include secrets, API keys or passwords.
         6. Use relative file paths only.
         7. Do not use paths containing '..' or absolute paths.
-        8. Do not generate more than 10 files.
+        8. Do not generate more than 15 files.
         9. Include a useful implementation summary.
         """
 
-        response = self.run(task=task)
+        response = self.run(
+            task=task,
+            response_mime_type="application/json"
+        )
 
-        try:
-            result = json.loads(response)
-        except json.JSONDecodeError as error:
-            raise ValueError(
-                "Developer Agent returned invalid JSON."
-            ) from error
-
+        result = extract_json(response)
         # Validate the overall response structure
         if not isinstance(result, dict):
             raise ValueError("Expected a JSON object.")
@@ -83,8 +121,20 @@ class DeveloperAgent(BaseAgent):
         if not isinstance(files, list) or not files:
             raise ValueError("No valid project files were generated.")
 
-        if len(files) > 10:
-            raise ValueError("Developer Agent generated too many files.")
+        
+        if len(files) > 15:
+            generated_paths = [
+                file.get("path", "Unknown")
+                for file in files
+                if isinstance(file, dict)
+            ]
+
+            raise ValueError(
+                f"Developer Agent generated {len(files)} files. "
+                f"Maximum allowed: 15. "
+                f"Generated paths: {generated_paths}"
+            )
+
 
         if not isinstance(summary, str) or not summary.strip():
             raise ValueError("Implementation summary is missing.")

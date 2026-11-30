@@ -85,8 +85,38 @@ class TestingAgent(BaseAgent):
         GENERATED SOURCE CODE:
         {combined_source}
 
-        Your task is to perform a static implementation review
-        and prepare a software testing report.
+        Your task is to perform a comprehensive static software
+        quality review and prepare a structured testing report.
+
+        You must evaluate the implementation across these categories:
+
+        1. FUNCTIONAL CORRECTNESS:
+        Check whether the generated source code implements
+        the functional requirements in the SRS.
+
+        2. DESIGN COMPLIANCE:
+        Compare the generated implementation against the SDD.
+        Identify differences in architecture, technology stack,
+        database, modules and component responsibilities.
+        Do not automatically classify every difference as a defect.
+        Distinguish justified deviations from unexplained deviations.
+
+        3. SECURITY:
+        Inspect authentication, password storage, authorization,
+        input validation, secret handling and sensitive data exposure.
+
+        4. DATABASE INTEGRITY:
+        Inspect database constraints, relationships, duplicate
+        records, transaction handling and data consistency.
+
+        5. CODE QUALITY:
+        Inspect error handling, maintainability and potential
+        implementation defects.
+
+        For every finding, provide evidence from the supplied
+        source code wherever possible.
+
+        Do not claim that the application was executed or tested.
 
         Return valid JSON only, using this exact structure:
 
@@ -104,8 +134,11 @@ class TestingAgent(BaseAgent):
             "findings": [
                 {{
                     "id": "F1",
+                    "category": "Security",
                     "severity": "High",
+                    "file_path": "src/index.js",
                     "description": "Potential implementation issue",
+                    "evidence": "Relevant code observation",
                     "recommendation": "How to address it"
                 }}
             ],
@@ -183,21 +216,79 @@ class TestingAgent(BaseAgent):
             "Critical", "High", "Medium", "Low"
         }
 
+        allowed_categories = {
+            "Functional",
+            "Design Compliance",
+            "Security",
+            "Authorization",
+            "Database Integrity",
+            "Code Quality"
+        }
+
+        category_aliases = {
+            "FUNCTIONAL CORRECTNESS": "Functional",
+            "FUNCTIONAL": "Functional",
+
+            "DESIGN COMPLIANCE": "Design Compliance",
+
+            "SECURITY": "Security",
+
+            "AUTHORIZATION": "Authorization",
+
+            "DATABASE INTEGRITY": "Database Integrity",
+
+            "CODE QUALITY": "Code Quality"
+        }
+
+        required_finding_fields = [
+            "id",
+            "category",
+            "severity",
+            "file_path",
+            "description",
+            "evidence",
+            "recommendation"
+        ]
+
         for finding in findings:
             if not isinstance(finding, dict):
                 raise ValueError("Invalid finding.")
 
-            if not isinstance(finding.get("id"), str):
-                raise ValueError("Finding ID is missing.")
+            # Check required fields
+            for field in required_finding_fields:
+                if not isinstance(finding.get(field), str):
+                    raise ValueError(
+                        f"Invalid or missing finding field: {field}"
+                    )
 
-            if finding.get("severity") not in allowed_severities:
-                raise ValueError("Invalid finding severity.")
+            # Check category
+            # Normalize category names returned by Gemini
+            original_category = finding["category"].strip().upper()
 
-            if not isinstance(finding.get("description"), str):
-                raise ValueError("Finding description is missing.")
+            normalized_category = category_aliases.get(
+                original_category
+            )
 
-            if not isinstance(finding.get("recommendation"), str):
-                raise ValueError("Finding recommendation is missing.")
+            if normalized_category is None:
+                raise ValueError(
+                    f"Invalid finding category: {finding['category']}"
+                )
+
+            # Store the standardized category
+            finding["category"] = normalized_category
+
+            # Check severity
+            if finding["severity"] not in allowed_severities:
+                raise ValueError(
+                    f"Invalid finding severity: {finding['severity']}"
+                )
+
+            # Check important text fields
+            for field in ["id", "description", "evidence", "recommendation"]:
+                if not finding[field].strip():
+                    raise ValueError(
+                        f"Finding field cannot be empty: {field}"
+                    )
 
         if not all(isinstance(item, str) for item in unverified):
             raise ValueError("Unverified requirements must be strings.")

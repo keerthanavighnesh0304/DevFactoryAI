@@ -28,10 +28,12 @@ _client = genai.Client(api_key=API_KEY)
 def generate_response(
     prompt: str,
     system_instruction: str = "You are a helpful AI assistant.",
-    temperature: float = 0.2
+    temperature: float = 0.2,
+    response_mime_type: str = "text/plain"
 ) -> str:
     """
     Send a prompt to Gemini and return its text response.
+    Supports both plain text and structured JSON output.
     """
 
     response = _client.models.generate_content(
@@ -39,7 +41,8 @@ def generate_response(
         contents=prompt,
         config=types.GenerateContentConfig(
             system_instruction=system_instruction,
-            temperature=temperature
+            temperature=temperature,
+            response_mime_type=response_mime_type
         )
     )
 
