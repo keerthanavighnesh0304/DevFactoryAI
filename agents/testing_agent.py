@@ -10,6 +10,8 @@ class TestingAgent(BaseAgent):
     software testing report.
     """
 
+    __test__ = False
+
     def __init__(self):
         super().__init__(
             name="Testing Agent",

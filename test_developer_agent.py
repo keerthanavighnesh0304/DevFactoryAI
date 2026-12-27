@@ -1,39 +1,161 @@
 
+import json
+import pytest
+
 from agents.developer_agent import DeveloperAgent
 
 
-requirements = """
-Build a simple calculator application.
-
-Functional Requirements:
-- FR1: The application must accept two numbers.
-- FR2: The application must support addition.
-- FR3: The application must support subtraction.
-- FR4: The application must display the result.
-"""
-
-design = """
-Architecture:
-- Build a simple Python command-line application.
-- Use a separate calculator module for arithmetic operations.
-- Use main.py as the application entry point.
-- Keep the implementation simple and modular.
-"""
+def create_valid_response():
+    """Return a sample AI-generated implementation response."""
+    return json.dumps({
+        "summary": "A simple calculator application.",
+        "files": [
+            {
+                "path": "main.py",
+                "content": "print('Calculator application')"
+            },
+            {
+                "path": "calculator.py",
+                "content": "def add(a, b):\n    return a + b"
+            }
+        ]
+    })
 
 
-developer = DeveloperAgent()
+def create_developer():
+    """Create a DeveloperAgent with a mocked AI response."""
+    developer = DeveloperAgent()
 
-result = developer.develop(
-    requirements=requirements,
-    design=design
-)
+    monkeypatch_response = create_valid_response()
 
-print("\n========== IMPLEMENTATION SUMMARY ==========")
-print(result["summary"])
+    developer.run = lambda **kwargs: monkeypatch_response
 
-print("\n========== GENERATED FILES ==========")
+    return developer
 
-for file in result["files"]:
-    print("\nFile:", file["path"])
-    print("Content:")
-    print(file["content"])
+
+def test_developer_agent_generates_valid_implementation():
+    developer = create_developer()
+
+    result = developer.develop(
+        requirements="Build a calculator.",
+        design="Use a modular Python application."
+    )
+
+    assert result["summary"] == "A simple calculator application."
+    assert len(result["files"]) == 2
+
+    assert result["files"][0]["path"] == "main.py"
+    assert result["files"][1]["path"] == "calculator.py"
+
+
+def test_developer_agent_rejects_empty_requirements():
+    developer = create_developer()
+
+    with pytest.raises(ValueError):
+        developer.develop(
+            requirements="",
+            design="Valid design"
+        )
+
+
+def test_developer_agent_rejects_empty_design():
+    developer = create_developer()
+
+    with pytest.raises(ValueError):
+        developer.develop(
+            requirements="Valid requirements",
+            design=""
+        )
+
+
+def test_developer_agent_rejects_invalid_json(monkeypatch):
+    developer = DeveloperAgent()
+
+    monkeypatch.setattr(
+        developer,
+        "run",
+        lambda **kwargs: "This is not valid JSON"
+    )
+
+    with pytest.raises(ValueError):
+        developer.develop(
+            requirements="Build a calculator.",
+            design="Use Python."
+        )
+
+
+def test_developer_agent_rejects_path_traversal(monkeypatch):
+    developer = DeveloperAgent()
+
+    response = {
+        "summary": "Invalid implementation",
+        "files": [
+            {
+                "path": "../outside.py",
+                "content": "print('unsafe')"
+            }
+        ]
+    }
+
+    monkeypatch.setattr(
+        developer,
+        "run",
+        lambda **kwargs: json.dumps(response)
+    )
+
+    with pytest.raises(ValueError):
+        developer.develop(
+            requirements="Build a calculator.",
+            design="Use Python."
+        )
+
+
+def test_developer_agent_rejects_duplicate_paths(monkeypatch):
+    developer = DeveloperAgent()
+
+    response = {
+        "summary": "Duplicate file paths",
+        "files": [
+            {"path": "main.py", "content": "print('first')"},
+            {"path": "main.py", "content": "print('second')"}
+        ]
+    }
+
+    monkeypatch.setattr(
+        developer,
+        "run",
+        lambda **kwargs: json.dumps(response)
+    )
+
+    with pytest.raises(ValueError):
+        developer.develop(
+            requirements="Build a calculator.",
+            design="Use Python."
+        )
+
+
+def test_developer_agent_rejects_more_than_15_files(monkeypatch):
+    developer = DeveloperAgent()
+
+    response = {
+        "summary": "Too many files",
+        "files": [
+            {
+                "path": f"file_{i}.py",
+                "content": "print('test')"
+            }
+            for i in range(16)
+        ]
+    }
+
+    monkeypatch.setattr(
+        developer,
+        "run",
+        lambda **kwargs: json.dumps(response)
+    )
+
+    with pytest.raises(ValueError):
+        developer.develop(
+            requirements="Build a calculator.",
+            design="Use Python."
+        )

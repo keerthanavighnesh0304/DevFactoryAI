@@ -1,72 +1,85 @@
 
+import pytest
+
 from core.file_manager import write_generated_files
 
 
-# TEST 1: Path traversal
-print("\n========== TEST 1: PATH TRAVERSAL ==========")
+def test_path_traversal_is_blocked(tmp_path):
 
-unsafe_implementation = {
-    "files": [
-        {
-            "path": "../../.env",
-            "content": "MALICIOUS CONTENT"
-        }
-    ]
-}
+    unsafe_implementation = {
+        "files": [
+            {
+                "path": "../../.env",
+                "content": "MALICIOUS CONTENT"
+            }
+        ]
+    }
 
-try:
+    output_directory = tmp_path / "SecurityTest"
+
+    with pytest.raises(ValueError):
+        write_generated_files(
+            implementation=unsafe_implementation,
+            output_root=str(output_directory),
+            approved=True
+        )
+
+    # The output directory should not have been created
+    assert not output_directory.exists()
+
+
+def test_existing_files_cannot_be_overwritten(tmp_path):
+
+    implementation = {
+        "files": [
+            {
+                "path": "README.md",
+                "content": "# First version"
+            }
+        ]
+    }
+
+    output_directory = tmp_path / "OverwriteTest"
+
+    # First creation should succeed
     write_generated_files(
-        unsafe_implementation,
-        "generated_projects/SecurityTest",
+        implementation=implementation,
+        output_root=str(output_directory),
         approved=True
     )
-except ValueError as error:
-    print("Path traversal blocked:", error)
 
-
-# TEST 2: Overwriting an existing file
-print("\n========== TEST 2: OVERWRITE PROTECTION ==========")
-
-normal_implementation = {
-    "files": [
-        {
-            "path": "README.md",
-            "content": "# First version"
-        }
-    ]
-}
-
-output_directory = "generated_projects/OverwriteTest"
-
-# First creation should succeed
-write_generated_files(
-    normal_implementation,
-    output_directory,
-    approved=True
-)
-
-try:
     # Second creation should fail
-    write_generated_files(
-        normal_implementation,
-        output_directory,
-        approved=True
-    )
-except FileExistsError as error:
-    print("Overwrite blocked:", error)
+    with pytest.raises(FileExistsError):
+        write_generated_files(
+            implementation=implementation,
+            output_root=str(output_directory),
+            approved=True
+        )
+
+    # Original content must remain unchanged
+    readme = output_directory / "README.md"
+
+    assert readme.read_text(encoding="utf-8") == "# First version"
 
 
-# TEST 3: Approval protection
-print("\n========== TEST 3: APPROVAL PROTECTION ==========")
+def test_file_creation_requires_approval(tmp_path):
 
-try:
-    write_generated_files(
-        normal_implementation,
-        "generated_projects/ApprovalTest",
-        approved=False
-    )
-except PermissionError as error:
-    print("Unapproved write blocked:", error)
+    implementation = {
+        "files": [
+            {
+                "path": "README.md",
+                "content": "# Generated Project"
+            }
+        ]
+    }
 
+    output_directory = tmp_path / "ApprovalTest"
 
-print("\n========== SECURITY TESTS COMPLETED ==========")
+    with pytest.raises(PermissionError):
+        write_generated_files(
+            implementation=implementation,
+            output_root=str(output_directory),
+            approved=False
+        )
+
+    assert not output_directory.exists()

@@ -1,122 +1,119 @@
-from pathlib import Path
 
 from orchestrator.workflow import SoftwareFactoryOrchestrator
 
 
-# Create the orchestrator
-factory = SoftwareFactoryOrchestrator()
+def test_static_review_integration(tmp_path, monkeypatch):
 
+    factory = SoftwareFactoryOrchestrator()
 
-# Sample project requirements
-requirements = """
-Project: Simple Calculator
+    requirements = """
+    Project: Simple Calculator
 
-Functional Requirements:
-FR1: The calculator must support addition.
-FR2: The calculator must support subtraction.
-FR3: The calculator must accept numeric inputs.
-FR4: The calculator must display the result.
-"""
+    Functional Requirements:
+    FR1: Support addition.
+    FR2: Support subtraction.
+    FR3: Accept numeric inputs.
+    FR4: Display the result.
+    """
 
+    design = """
+    Architecture:
+    A Python command-line calculator.
 
-# Sample software design
-design = """
-Architecture:
-A simple Python command-line calculator.
+    Components:
+    1. calculator.py - Contains arithmetic functions.
+    2. main.py - Accepts user input and displays results.
+    """
 
-Components:
-1. calculator.py - Contains arithmetic functions.
-2. main.py - Accepts user input and displays results.
-
-The calculator should support addition and subtraction.
-"""
-
-
-# Sample implementation with a deliberate issue:
-# The subtraction function exists, but main.py never uses it.
-implementation = {
-    "summary": "A simple command-line calculator.",
-    "files": [
-        {
-            "path": "calculator.py",
-            "content": '''
+    implementation = {
+        "summary": "A simple command-line calculator.",
+        "files": [
+            {
+                "path": "calculator.py",
+                "content": """
 def add(a, b):
     return a + b
 
 def subtract(a, b):
     return a - b
-'''
-        },
-        {
-            "path": "main.py",
-            "content": '''
+"""
+            },
+            {
+                "path": "main.py",
+                "content": """
 from calculator import add
 
 a = float(input("Enter first number: "))
 b = float(input("Enter second number: "))
 
 result = add(a, b)
-
 print("Result:", result)
-'''
-        }
-    ]
-}
+"""
+            }
+        ]
+    }
 
+    # Prepare the project state
+    factory.project_state = {
+        "project_id": "static_review_test",
+        "software_idea": "Simple Calculator",
+        "requirements": requirements,
+        "design": design,
+        "implementation": implementation,
+        "output_directory": str(tmp_path / "StaticReviewIntegrationTest"),
+        "created_files": [],
+        "testing_report": None,
+        "testing_history": [],
+        "testing_status": "not_started",
+        "debugging_report": None,
+        "debugging_status": "not_started",
+        "fix_status": "not_started",
+        "status": "awaiting_approval"
+    }
 
-# Prepare project state as if the earlier agents
-# have already completed their work.
-factory.project_state = {
-    "project_id": "static_review_test",
-    "software_idea": "Simple Calculator",
-    "requirements": requirements,
-    "design": design,
-    "implementation": implementation,
-    "output_directory": str(
-        Path("generated_projects") / "StaticReviewIntegrationTest"
-    ),
-    "created_files": [],
-    "testing_report": None,
-    "testing_status": "not_started",
-    "status": "awaiting_approval"
-}
+    # Save the generated project
+    saved_state = factory.save_project(approved=True)
 
+    assert saved_state["status"] == "saved"
+    assert len(saved_state["created_files"]) == 2
 
-# Stage 1: Save generated files with approval
-print("\n========== SAVING SAMPLE PROJECT ==========")
+    # Mock the Testing Agent response
+    mock_report = {
+        "summary": "Static review completed successfully.",
+        "test_cases": [
+            {
+                "id": "TC1",
+                "requirement_id": "FR1",
+                "description": "Check addition functionality.",
+                "type": "Functional",
+                "expected_result": "Two numbers should be added."
+            }
+        ],
+        "findings": [],
+        "unverified_requirements": [
+            "Runtime behaviour has not been verified."
+        ]
+    }
 
-saved_state = factory.save_project(approved=True)
+    monkeypatch.setattr(
+        factory.testing_agent,
+        "test_implementation",
+        lambda requirements, design, implementation: mock_report
+    )
 
-print("\nProject status:", saved_state["status"])
+    # Run static review
+    reviewed_state = factory.run_static_review()
 
+    # Verify testing results
+    assert reviewed_state["testing_status"] == "completed"
+    assert reviewed_state["testing_report"] == mock_report
+    assert reviewed_state["status"] == "saved"
 
-# Stage 2: Run static code review
-print("\n========== RUNNING STATIC REVIEW ==========")
+    # Verify generated files still exist
+    assert (
+        tmp_path / "StaticReviewIntegrationTest" / "calculator.py"
+    ).is_file()
 
-reviewed_state = factory.run_static_review()
-
-report = reviewed_state["testing_report"]
-
-print("\n========== STATIC REVIEW REPORT ==========")
-
-print("\nSummary:")
-print(report["summary"])
-
-print("\nTest Cases:")
-for case in report["test_cases"]:
-    print(f'{case["id"]}: {case["description"]}')
-    print("Expected:", case["expected_result"])
-
-print("\nPotential Findings:")
-for finding in report["findings"]:
-    print(f'{finding["id"]} [{finding["severity"]}]')
-    print(finding["description"])
-    print("Recommendation:", finding["recommendation"])
-
-print("\nUnverified Requirements:")
-for item in report["unverified_requirements"]:
-    print("-", item)
-
-print("\n========== FINAL STATUS ==========")
-print("Project:", reviewed_state["status"])
-print("Testing:", reviewed_state["testing_status"])
+    assert (
+        tmp_path / "StaticReviewIntegrationTest" / "main.py"
+    ).is_file()

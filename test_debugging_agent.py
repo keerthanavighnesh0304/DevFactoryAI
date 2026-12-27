@@ -1,5 +1,7 @@
 
-from agents.testing_agent import TestingAgent
+import json
+import pytest
+
 from agents.debugging_agent import DebuggingAgent
 
 
@@ -10,89 +12,188 @@ FR3: The calculator must accept two numeric inputs.
 FR4: The calculator must display the calculated result.
 """
 
-design = """
-Build a Python command-line calculator.
-
-Use:
-- calculator.py for arithmetic functions.
-- main.py for user interaction.
-
-Keep the implementation modular.
-"""
-
 implementation = {
     "files": [
         {
             "path": "calculator.py",
-            "content": """
-def add(a, b):
-    return a + b
-
-def subtract(a, b):
-    return a - b
-"""
+            "content": "def add(a, b):\n    return a + b"
         },
         {
             "path": "main.py",
-            "content": """
-from calculator import add, subtract
-
-def main():
-    num1 = float(input("First number: "))
-    num2 = float(input("Second number: "))
-
-    print(add(num1, num2))
-
-
-if __name__ == "__main__":
-    main()
-"""
+            "content": "from calculator import add"
         }
     ],
     "summary": "Simple calculator implementation."
 }
 
-
-# Step 1: Run the Testing Agent
-print("\nRunning Testing Agent...")
-
-testing_agent = TestingAgent()
-
-testing_report = testing_agent.test_implementation(
-    requirements=requirements,
-    design=design,
-    implementation=implementation
-)
-
-print("\nTesting Summary:")
-print(testing_report["summary"])
+testing_report = {
+    "findings": [
+        {
+            "id": "F1",
+            "category": "Functional",
+            "severity": "High",
+            "file_path": "main.py",
+            "description": "Subtraction is not implemented.",
+            "evidence": "No subtraction function is called."
+        }
+    ]
+}
 
 
-# Step 2: Run the Debugging Agent
-print("\nRunning Debugging Agent...")
+def create_valid_debugging_response():
+    return json.dumps({
+        "summary": "Identified and proposed a fix for the missing subtraction functionality.",
+        "fixes": [
+            {
+                "finding_ids": ["F1"],
+                "file_path": "main.py",
+                "issue": "Subtraction functionality is missing.",
+                "explanation": "Added subtraction support.",
+                "corrected_content": (
+                    "from calculator import add, subtract\n"
+                    "print(subtract(10, 5))"
+                )
+            }
+        ]
+    })
 
-debugging_agent = DebuggingAgent()
 
-debugging_report = debugging_agent.debug_implementation(
-    requirements=requirements,
-    implementation=implementation,
-    testing_report=testing_report
-)
+def test_debugging_agent_handles_no_findings():
+
+    agent = DebuggingAgent()
+
+    report_without_findings = {"findings": []}
+
+    result = agent.debug_implementation(
+        requirements=requirements,
+        implementation=implementation,
+        testing_report=report_without_findings
+    )
+
+    assert result["fixes"] == []
+    assert "No issues" in result["summary"]
 
 
-# Step 3: Display proposed fixes
-print("\n========== DEBUGGING SUMMARY ==========")
-print(debugging_report["summary"])
+def test_debugging_agent_generates_valid_fixes(monkeypatch):
 
-print("\n========== PROPOSED FIXES ==========")
+    agent = DebuggingAgent()
 
-for fix in debugging_report["fixes"]:
-    print("\nFinding IDs:", ", ".join(fix["finding_ids"]))
-    print("File:", fix["file_path"])
-    print("Issue:", fix["issue"])
-    print("Explanation:", fix["explanation"])
+    monkeypatch.setattr(
+        agent,
+        "run",
+        lambda **kwargs: create_valid_debugging_response()
+    )
 
-    print("\nCorrected Code:")
-    print(fix["corrected_content"])
+    result = agent.debug_implementation(
+        requirements=requirements,
+        implementation=implementation,
+        testing_report=testing_report
+    )
 
-print("\nDebugging analysis completed.")
+    assert len(result["fixes"]) == 1
+
+    fix = result["fixes"][0]
+
+    assert fix["finding_ids"] == ["F1"]
+    assert fix["file_path"] == "main.py"
+    assert fix["corrected_content"] != ""
+
+
+def test_debugging_agent_rejects_invalid_finding_id(monkeypatch):
+
+    agent = DebuggingAgent()
+
+    response = {
+        "summary": "Proposed a fix.",
+        "fixes": [
+            {
+                "finding_ids": ["F99"],
+                "file_path": "main.py",
+                "issue": "Missing functionality.",
+                "explanation": "Add the missing function.",
+                "corrected_content": "print('fixed')"
+            }
+        ]
+    }
+
+    monkeypatch.setattr(
+        agent,
+        "run",
+        lambda **kwargs: json.dumps(response)
+    )
+
+    with pytest.raises(ValueError):
+        agent.debug_implementation(
+            requirements=requirements,
+            implementation=implementation,
+            testing_report=testing_report
+        )
+
+
+def test_debugging_agent_rejects_unknown_file_path(monkeypatch):
+
+    agent = DebuggingAgent()
+
+    response = {
+        "summary": "Proposed a fix.",
+        "fixes": [
+            {
+                "finding_ids": ["F1"],
+                "file_path": "unknown.py",
+                "issue": "Missing functionality.",
+                "explanation": "Add the missing function.",
+                "corrected_content": "print('fixed')"
+            }
+        ]
+    }
+
+    monkeypatch.setattr(
+        agent,
+        "run",
+        lambda **kwargs: json.dumps(response)
+    )
+
+    with pytest.raises(ValueError):
+        agent.debug_implementation(
+            requirements=requirements,
+            implementation=implementation,
+            testing_report=testing_report
+        )
+
+
+def test_debugging_agent_rejects_duplicate_file_fixes(monkeypatch):
+
+    agent = DebuggingAgent()
+
+    response = {
+        "summary": "Proposed duplicate fixes.",
+        "fixes": [
+            {
+                "finding_ids": ["F1"],
+                "file_path": "main.py",
+                "issue": "Issue one.",
+                "explanation": "First fix.",
+                "corrected_content": "print('first fix')"
+            },
+            {
+                "finding_ids": ["F1"],
+                "file_path": "main.py",
+                "issue": "Issue two.",
+                "explanation": "Second fix.",
+                "corrected_content": "print('second fix')"
+            }
+        ]
+    }
+
+    monkeypatch.setattr(
+        agent,
+        "run",
+        lambda **kwargs: json.dumps(response)
+    )
+
+    with pytest.raises(ValueError):
+        agent.debug_implementation(
+            requirements=requirements,
+            implementation=implementation,
+            testing_report=testing_report
+        )

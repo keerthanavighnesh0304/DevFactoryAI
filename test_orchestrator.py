@@ -2,31 +2,58 @@
 from orchestrator.workflow import SoftwareFactoryOrchestrator
 
 
-# Create the Orchestrator
-orchestrator = SoftwareFactoryOrchestrator()
+def test_orchestrator_runs_workflow(monkeypatch):
 
+    # Create the orchestrator
+    orchestrator = SoftwareFactoryOrchestrator()
 
-# Provide a software idea
-software_idea = """
-Build a student attendance management system.
+    # Prepare mock responses
+    mock_requirements = "Student attendance system requirements"
+    mock_design = "Student attendance system design"
 
-Teachers should be able to mark attendance.
-Students should be able to view their attendance percentage.
-Administrators should be able to manage student records.
-"""
+    mock_implementation = {
+        "summary": "Student attendance system implementation",
+        "files": [
+            {
+                "path": "main.py",
+                "content": "print('Attendance System')"
+            }
+        ]
+    }
 
+    # Replace actual agent methods with mock responses
+    monkeypatch.setattr(
+        orchestrator.requirements_agent,
+        "analyze",
+        lambda idea: mock_requirements
+    )
 
-# Execute the complete workflow
-result = orchestrator.run_workflow(software_idea)
+    monkeypatch.setattr(
+        orchestrator.design_agent,
+        "design",
+        lambda requirements: mock_design
+    )
 
+    monkeypatch.setattr(
+        orchestrator.developer_agent,
+        "develop",
+        lambda **kwargs: mock_implementation
+    )
 
-# Display the final project state
-print("\n========== FINAL PROJECT STATE ==========")
+    # Execute workflow
+    result = orchestrator.run_workflow(
+        "Build a student attendance management system"
+    )
 
-print("Project Status:", result["status"])
+    # Verify workflow results
+    assert result["status"] == "awaiting_approval"
 
-print("\nRequirements Generated:")
-print(result["requirements"])
+    assert result["requirements"] == mock_requirements
 
-print("\nSoftware Design Generated:")
-print(result["design"])
+    assert result["design"] == mock_design
+
+    assert result["implementation"] == mock_implementation
+
+    assert result["created_files"] == []
+
+    assert result["testing_status"] == "not_started"

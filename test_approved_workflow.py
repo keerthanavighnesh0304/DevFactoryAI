@@ -2,47 +2,76 @@
 from orchestrator.workflow import SoftwareFactoryOrchestrator
 
 
-software_idea = """
-Build a simple student attendance management system.
+def prepare_workflow(orchestrator, monkeypatch):
 
-Teachers should be able to mark attendance.
-Students should be able to view their attendance percentage.
-Administrators should be able to manage student records.
-"""
+    # Mock the three agents
+    monkeypatch.setattr(
+        orchestrator.requirements_agent,
+        "analyze",
+        lambda idea: "Mock requirements"
+    )
 
-# Initialize the Orchestrator
-orchestrator = SoftwareFactoryOrchestrator()
+    monkeypatch.setattr(
+        orchestrator.design_agent,
+        "design",
+        lambda requirements: "Mock design"
+    )
 
-# Generate the project
-result = orchestrator.run_workflow(software_idea)
+    monkeypatch.setattr(
+        orchestrator.developer_agent,
+        "develop",
+        lambda **kwargs: {
+            "summary": "Mock implementation",
+            "files": [
+                {
+                    "path": "main.py",
+                    "content": "print('Hello World')"
+                }
+            ]
+        }
+    )
 
-# Display the generated project summary
-print("\n========== PROJECT PREVIEW ==========")
+    # Run workflow up to approval
+    orchestrator.run_workflow("Build a sample application")
 
-print("Project ID:", result["project_id"])
-print("Current Status:", result["status"])
-print("Output Directory:", result["output_directory"])
 
-print("\nImplementation Summary:")
-print(result["implementation"]["summary"])
+def test_approved_workflow(monkeypatch):
 
-print("\nProposed Files:")
+    orchestrator = SoftwareFactoryOrchestrator()
 
-for file in result["implementation"]["files"]:
-    print("-", file["path"])
+    prepare_workflow(orchestrator, monkeypatch)
 
-# Ask for approval
-approval = input(
-    "\nDo you approve creating these files? (y/n): "
-)
+    # Mock file creation
+    saved_files = ["main.py"]
 
-if approval.strip().lower() == "y":
+    def mock_write_files(**kwargs):
+        assert kwargs["approved"] is True
+        return saved_files
 
+    monkeypatch.setattr(
+        "orchestrator.workflow.write_generated_files",
+        mock_write_files
+    )
+
+    # Approve project
     result = orchestrator.save_project(approved=True)
 
-    print("\nFinal Status:", result["status"])
-    print("Total Files Created:", len(result["created_files"]))
+    assert result["status"] == "saved"
+    assert result["created_files"] == saved_files
 
-else:
-    print("\nProject was not saved.")
-    print("No generated files were written to disk.")
+
+def test_rejected_workflow(monkeypatch):
+
+    orchestrator = SoftwareFactoryOrchestrator()
+
+    prepare_workflow(orchestrator, monkeypatch)
+
+    # Reject approval
+    try:
+        orchestrator.save_project(approved=False)
+        assert False, "Expected PermissionError"
+    except PermissionError:
+        pass
+
+    assert orchestrator.project_state["status"] == "awaiting_approval"
+    assert orchestrator.project_state["created_files"] == []
